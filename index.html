@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hannah's Hong Kong 🖍️</title>
+    
+        <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+        <link href="https://fonts.googleapis.com/css2?family=Amatic+SC:wght@700&family=Patrick+Hand&display=swap" rel="stylesheet">
+
+    <style>
+        /* --- 1. THE CRAYON PALETTE --- */
+        :root {
+            /* Extracted from your image */
+            --bg-paper: #FFF9F0;       /* Warm Cream Paper */
+            --crayon-pink: #FF8FAB;    /* Strawberry */
+            --crayon-green: #A8D5BA;   /* Frog Green */
+            --crayon-yellow: #FFE066;  /* Sun Yellow */
+            --crayon-blue: #A0C4FF;    /* Flower Blue */
+            --crayon-orange: #FFB347;  /* Flower Center */
+            
+            --text-main: #5D5448;      /* Pencil Lead Grey/Brown */
+            --border-color: #5D5448;   /* Pencil Outline */
+        }
+
+        body {
+            font-family: 'Patrick Hand', cursive; /* The handwriting font */
+            background-color: var(--bg-paper);
+            color: var(--text-main);
+            margin: 0;
+            padding: 0;
+            font-size: 18px;
+            /* subtle paper texture overlay could go here */
+        }
+
+        h1, h2, h3, .logo {
+            font-family: 'Amatic SC', cursive; /* The messy header font */
+            letter-spacing: 1px;
+            font-weight: 700;
+        }
+
+        /* Utility for that "Hand Drawn" wobbly box look */
+        .drawn-box {
+            background: white;
+            border: 2px solid var(--text-main);
+            /* This creates the non-perfect rectangle shape */
+            border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+            box-shadow: 4px 4px 0px rgba(0,0,0,0.1);
+        }
+
+        /* --- 2. HEADER --- */
+        header {
+            background: #fff;
+            padding: 0.8rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            border-bottom: 2px dashed var(--crayon-pink);
+        }
+
+        .logo {
+            font-size: 2.2rem;
+            color: var(--crayon-pink);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            text-shadow: 2px 2px 0px var(--crayon-yellow);
+        }
+
+        nav a {
+            text-decoration: none;
+            color: var(--text-main);
+            margin-left: 20px;
+            font-size: 1.2rem;
+            position: relative;
+        }
+
+        /* Underline effect that looks like a marker stroke */
+        nav a:hover { 
+            color: var(--crayon-pink);
+        }
+        nav a::after {
+            content: '';
+            position: absolute;
+            bottom: -5px;
+            left: 0;
+            width: 0%;
+            height: 3px;
+            background: var(--crayon-yellow);
+            transition: width 0.3s;
+            border-radius: 10px;
+        }
+        nav a:hover::after { width: 100%; }
+
+        /* --- 3. MAIN LAYOUT --- */
+        .container {
+            display: flex;
+            height: calc(100vh - 75px);
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 340px;
+            background: var(--bg-paper);
+            padding: 2rem;
+            overflow-y: auto;
+            border-right: 2px dashed var(--crayon-blue);
+            flex-shrink: 0;
+            /* Pattern background for sidebar */
+            background-image: radial-gradient(var(--crayon-green) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* Top Filters - Styled like stickers */
+        .top-filters {
+            background: var(--bg-paper);
+            border-bottom: 2px solid var(--text-main);
+            position: sticky;
+            top: 75px;
+            z-index: 999;
+        }
+
+        .top-filters-inner {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 15px 20px;
+            overflow-x: auto;
+        }
+
+        .filter-title {
+            font-family: 'Amatic SC', cursive;
+            font-size: 1.4rem;
+            color: var(--text-main);
+        }
+
+        /* Sticker Checkboxes */
+        .tag-group { display: flex; gap: 8px; }
+        .tag-checkbox { display: none; }
+
+        .tag-label {
+            background: white;
+            padding: 6px 14px;
+            /* Messy borders */
+            border: 2px solid var(--text-main);
+            border-radius: 20px 25px 25px 20px / 25px 20px 20px 25px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        /* Hover wiggles */
+        .tag-label:hover { transform: rotate(-2deg) scale(1.05); }
+
+        /* Checked States - specific colors */
+        #cat-food:checked + label { background: var(--crayon-pink); border-color: var(--crayon-pink); color: white; }
+        #cat-drink:checked + label { background: var(--crayon-blue); border-color: var(--crayon-blue); color: white; }
+        #cat-sight:checked + label { background: var(--crayon-green); border-color: var(--crayon-green); color: white; }
+        
+        /* Secondary tags */
+        .filter-btn[id^="tag-"]:checked + label {
+            background: var(--crayon-yellow);
+            border-color: var(--text-main);
+        }
+
+        /* Places List */
+        .places-list { display: flex; flex-direction: column; gap: 12px; }
+
+        .place-item {
+            background: white;
+            padding: 12px 15px;
+            border: 2px solid var(--text-main);
+            /* Sketchy border radius */
+            border-radius: 3% 5% 4% 3% / 4% 3% 5% 4%;
+            cursor: pointer;
+            transition: transform 0.2s;
+            box-shadow: 3px 3px 0 rgba(0,0,0,0.1);
+        }
+
+        .place-item:hover {
+            transform: translate(-2px, -2px) rotate(1deg);
+            box-shadow: 5px 5px 0 var(--crayon-pink);
+        }
+
+        /* Map */
+        #map { flex-grow: 1; height: 100%; z-index: 1; border-left: 2px solid var(--text-main); }
+
+        /* --- 4. MAP POPUP STYLES (Looks like a sticky note) --- */
+        .leaflet-popup-content-wrapper {
+            background: #fff;
+            border: 2px solid var(--text-main);
+            border-radius: 2px 25px 5px 25px / 25px 5px 25px 5px;
+            box-shadow: 5px 5px 0px rgba(0,0,0,0.2);
+            padding: 0;
+            overflow: hidden;
+        }
+
+        .leaflet-popup-content { margin: 0; width: 240px !important; }
+
+        .popup-header {
+            background: var(--crayon-yellow);
+            color: var(--text-main);
+            padding: 10px 15px;
+            font-family: 'Amatic SC', cursive;
+            font-size: 1.6rem;
+            border-bottom: 2px dashed var(--text-main);
+        }
+
+        .popup-body { padding: 15px; font-size: 1.1rem; line-height: 1.2; }
+
+        .popup-tag {
+            display: inline-block;
+            font-size: 0.9rem;
+            background: var(--bg-paper);
+            border: 1px solid var(--text-main);
+            padding: 2px 8px;
+            border-radius: 10px;
+            margin-right: 4px;
+            margin-top: 5px;
+        }
+
+        /* Custom Marker - The "Blob" */
+        .custom-marker {
+            width: 100%;
+            height: 100%;
+            background: var(--crayon-pink);
+            border: 2px solid white;
+            /* Make it look like a paint dab, not a perfect circle */
+            border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; 
+            box-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+            transition: transform 0.2s;
+            animation: breathe 3s infinite ease-in-out;
+        }
+        
+        .custom-marker:hover {
+            transform: scale(1.3) rotate(10deg);
+        }
+
+        @keyframes breathe {
+            0% { transform: scale(1); border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; }
+            50% { transform: scale(1.05); border-radius: 40% 60% 50% 50% / 50% 50% 60% 40%; }
+            100% { transform: scale(1); border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; }
+        }
+
+        /* --- 5. BLOG SECTION --- */
+        .blog-section {
+            padding: 4rem 2rem;
+            background: #fff;
+            /* Top border that looks like torn paper */
+            border-top: 4px dotted var(--crayon-blue);
+        }
+        
+        .section-title {
+            text-align: center;
+            font-size: 3rem;
+            color: var(--text-main);
+            margin-bottom: 3rem;
+        }
+        
+        .section-title span {
+            display: inline-block;
+            border-bottom: 5px solid var(--crayon-green); /* Underline */
+            border-radius: 50%;
+        }
+
+        .blog-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+            gap: 2rem;
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .blog-card {
+            background: var(--bg-paper);
+            border: 2px solid var(--text-main);
+            border-radius: 255px 15px 225px 15px / 15px 225px 15px 255px;
+            overflow: hidden;
+            transition: transform 0.3s ease;
+        }
+
+        .blog-card:hover {
+            transform: translateY(-8px) rotate(-1deg);
+            box-shadow: 8px 8px 0 var(--crayon-green);
+        }
+
+        .blog-img {
+            height: 180px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 4rem;
+            border-bottom: 2px dashed var(--text-main);
+        }
+
+        .blog-content { padding: 1.5rem; }
+        .blog-title { margin: 0 0 10px 0; font-size: 1.5rem; }
+
+        /* Mobile Adjustments (Kept functional logic, updated styles) */
+        @media (max-width: 768px) {
+            .container { flex-direction: column; height: auto; }
+            .sidebar { width: 100%; height: auto; border-bottom: 2px dashed var(--text-main); border-right: none;}
+            #map { height: 50vh; }
+            .top-filters { position: static; border-bottom: none; }
+            
+            .sidebar {
+                position: fixed; bottom: 0; left: 0; right: 0;
+                width: 100%; height: 50vh;
+                border-radius: 20px 20px 0 0;
+                transform: translateY(110%);
+                border: 2px solid var(--text-main);
+                z-index: 2000;
+            }
+            .sidebar.open { transform: translateY(0); }
+            .places-toggle { display: block; }
+        }
+
+        .places-toggle {
+            display: none;
+            position: absolute; top: 90px; right: 15px; z-index: 1200;
+            background: var(--crayon-yellow);
+            border: 2px solid var(--text-main);
+            padding: 8px 16px;
+            border-radius: 30px;
+            font-family: 'Patrick Hand', cursive;
+            font-size: 1.2rem;
+            box-shadow: 3px 3px 0 rgba(0,0,0,0.2);
+        }
+
+        /* Edit panel styles */
+        .edit-toggle {
+            margin-left: 12px;
+            background: var(--crayon-pink);
+            color: white;
+            border: 2px solid var(--text-main);
+            width: 42px;
+            height: 42px;
+            padding: 0;
+            border-radius: 50%;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-family: 'Patrick Hand', cursive;
+            font-size: 1.1rem;
+            box-shadow: 3px 3px 0 rgba(0,0,0,0.08);
+        }
+
+        .edit-panel {
+            position: fixed;
+            right: 18px;
+            top: 110px;
+            width: 720px;
+            max-width: calc(100% - 36px);
+            background: var(--bg-paper);
+            border: 2px dashed var(--text-main);
+            border-radius: 12px;
+            padding: 16px;
+            box-shadow: 8px 12px 40px rgba(0,0,0,0.15);
+            z-index: 1900;
+            opacity: 0;
+            transform: translateY(-8px) scale(0.995);
+            transition: opacity 0.18s ease, transform 0.18s ease;
+            max-height: 70vh;
+            overflow: auto;
+        }
+
+        .edit-panel.open { opacity: 1; transform: translateY(0) scale(1); }
+
+        .edit-close {
+            position: absolute; right: 12px; top: 10px;
+            border: none; background: transparent; font-size: 18px; cursor: pointer;
+        }
+
+        .edit-panel input, .edit-panel textarea {
+            width: 100%; padding: 8px; margin-top: 6px; margin-bottom: 8px;
+            border-radius: 8px; border: 1px solid #e8e8e8; font-size: 1rem;
+        }
+
+        .edit-chooser { text-align: left; }
+        .chooser-btn { background: var(--crayon-green); color: var(--text-main); border: 2px solid var(--text-main); padding: 10px 14px; border-radius: 10px; cursor: pointer; font-weight:700 }
+        .back-to-chooser { background: transparent; border: none; color: var(--text-main); font-weight:700; cursor:pointer; margin-bottom:8px }
+
+        .edit-panel button[type="submit"], .edit-panel button[type="button"] {
+            background: var(--crayon-pink); color: white; border: none; padding: 8px 12px; border-radius: 8px; cursor: pointer;
+        }
+
+        @media (max-width: 768px) {
+            .edit-panel { left: 12px; right: 12px; top: 86px; width: auto; }
+        }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div class="logo">Hannah's Map <span style="font-size:1.5rem; margin-left:10px;">🐸</span></div>
+        <nav>
+            <a href="#map">Map</a>
+            <a href="#blog">Doodles</a>
+            <button id="edit-toggle" class="edit-toggle">✏️</button>
+        </nav>
+    </header>
+
+    <div class="top-filters">
+        <div class="top-filters-inner">
+            <div class="filter-title">Show me:</div>
+            <div class="tag-group">
+                <input type="checkbox" id="cat-food" class="tag-checkbox filter-btn" value="food" checked>
+                <label for="cat-food" class="tag-label">Yum 🍓</label>
+
+                <input type="checkbox" id="cat-drink" class="tag-checkbox filter-btn" value="drink" checked>
+                <label for="cat-drink" class="tag-label">Sips 🥤</label>
+
+                <input type="checkbox" id="cat-sight" class="tag-checkbox filter-btn" value="sight" checked>
+                <label for="cat-sight" class="tag-label">Fun ☀️</label>
+            </div>
+
+            <div class="filter-title" style="margin-left:16px;">Vibe:</div>
+            <div class="tag-group">
+                <input type="checkbox" id="tag-cheap" class="tag-checkbox filter-btn" value="cheap">
+                <label for="tag-cheap" class="tag-label">Cheap</label>
+
+                <input type="checkbox" id="tag-date" class="tag-checkbox filter-btn" value="date">
+                <label for="tag-date" class="tag-label">Date Night</label>
+
+                <input type="checkbox" id="tag-view" class="tag-checkbox filter-btn" value="view">
+                <label for="tag-view" class="tag-label">View</label>
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit panel (add place / add blog) -->
+    <div id="edit-backdrop" class="backdrop" style="z-index:1800"></div>
+    <div class="edit-panel" id="edit-panel" aria-hidden="true">
+        <button class="edit-close" id="edit-close">✕</button>
+
+        <!-- Chooser: pick Add Place or Add Blog -->
+        <div id="edit-chooser" class="edit-chooser">
+            <h3 style="margin-top:0">What would you like to add?</h3>
+            <div style="display:flex;gap:12px;margin-top:12px;flex-wrap:wrap">
+                <button type="button" id="choose-place" class="chooser-btn">Add Place</button>
+                <button type="button" id="choose-blog" class="chooser-btn">Add Blog</button>
+            </div>
+        </div>
+
+        <!-- Forms container (hidden until user selects) -->
+        <div id="edit-forms" style="display:none;margin-top:10px">
+            <button type="button" id="back-chooser" class="back-to-chooser">← Back</button>
+            <div style="display:flex;gap:18px;flex-wrap:wrap;margin-top:8px">
+                <form id="place-form" style="flex:1;min-width:260px;display:none">
+                    <h4 style="margin:8px 0">Add Place</h4>
+                    <label>Name<br><input name="name" required></label><br>
+                    <label>Lat, Lng<br><input name="lat" placeholder="22.29" required style="width:48%"> <input name="lng" placeholder="114.16" required style="width:48%"></label><br>
+                    <label>Category<br><input name="category" placeholder="food/drink/sight" required></label><br>
+                    <label>Tags (comma separated)<br><input name="tags" placeholder="cheap,date,view"></label><br>
+                    <label>Description<br><textarea name="desc" rows="3"></textarea></label><br>
+                    <button type="button" id="pick-loc">Pick on map</button>
+                    <button type="submit">Add place</button>
+                </form>
+
+                <form id="blog-form" style="flex:1;min-width:260px;display:none">
+                    <h4 style="margin:8px 0">Add Blog</h4>
+                    <label>Title<br><input name="title" required></label><br>
+                    <label>Emoji (optional)<br><input name="emoji" placeholder="🍜"></label><br>
+                    <label>Excerpt<br><textarea name="excerpt" rows="4" required></textarea></label><br>
+                    <button type="submit">Add blog</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <div class="container" id="map-section">
+        <div class="sidebar" id="sidebar">
+            <h2 style="margin-top:0;">My Favorite Spots</h2>
+            <p style="margin-bottom: 20px;">Click to find them on the map!</p>
+
+            <div id="places-list" class="places-list"></div>
+
+            <div style="margin-top: 2rem; padding: 1rem; background: #fff; border: 2px dashed var(--crayon-pink); border-radius: 10px; transform: rotate(-2deg);">
+                <h4 style="margin:0 0 5px 0; color: var(--crayon-pink); font-family: 'Amatic SC'; font-size:1.5rem;">Note to self:</h4>
+                <p style="margin:0;">Don't forget to bring the film camera! 📸</p>
+            </div>
+        </div>
+
+        <div id="map"></div>
+    </div>
+
+    <div class="blog-section" id="blog">
+        <h2 class="section-title"><span>Journal & Doodles</span> 🖍️</h2>
+        <div class="blog-grid">
+            <article class="blog-card">
+                <div class="blog-img" style="background: var(--crayon-pink);">🥟</div>
+                <div class="blog-content">
+                    <h3 class="blog-title">Dim Sum Day!</h3>
+                    <p class="blog-excerpt">We ate so many buns I thought I would explode. Best spot is definitely Tim Ho Wan.</p>
+                </div>
+            </article>
+            <article class="blog-card">
+                <div class="blog-img" style="background: var(--crayon-green);">🐸</div>
+                <div class="blog-content">
+                    <h3 class="blog-title">Found a secret garden</h3>
+                    <p class="blog-excerpt">There is a little park near the peak where you can see the whole city.</p>
+                </div>
+            </article>
+            <article class="blog-card">
+                <div class="blog-img" style="background: var(--crayon-blue);">⛴️</div>
+                <div class="blog-content">
+                    <h3 class="blog-title">Star Ferry at Sunset</h3>
+                    <p class="blog-excerpt">It only costs pennies but it's the prettiest view in the world. Very windy though!</p>
+                </div>
+            </article>
+        </div>
+    </div>
+    
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    
+    <script>
+        /* --- PASSWORD PROTECTION --- */
+        const pass = prompt("Enter password to view Hannah's Map:");
+        if (pass !== "hannah hangouts") { // Change "your_secret_password" to whatever you want!
+            document.body.innerHTML = `
+                <div style="display:flex; justify-content:center; align-items:center; height:100vh; background:#FFF9F0; font-family:'Amatic SC', cursive;">
+                    <h1 style="font-size:3rem; color:#5D5448;">Wrong password! 🐸 Refresh to try again.</h1>
+                </div>`;
+            window.stop(); // Stops the rest of the script from running
+        }
+        /* --- JS REMAINS MOSTLY THE SAME, JUST COLOR LOGIC --- */
+        
+        const locations = [
+            { name: "Tim Ho Wan", lat: 22.2859, lng: 114.1582, category: "food", tags: ["cheap", "dim sum"], desc: "The famous BBQ pork buns!", emoji: "🥟" },
+            { name: "Yardbird", lat: 22.2866, lng: 114.1492, category: "food", tags: ["date", "dinner"], desc: "Yakitori & Cool vibes.", emoji: "🍢" },
+            { name: "The Iron Fairies", lat: 22.2825, lng: 114.1537, category: "drink", tags: ["date", "view"], desc: "Butterflies everywhere!", emoji: "🦋" },
+            { name: "Victoria Peak Garden", lat: 22.2759, lng: 114.1455, category: "sight", tags: ["view", "cheap"], desc: "A secret garden.", emoji: "🌲" },
+            { name: "Kau Kee Beef Brisket", lat: 22.2842, lng: 114.1533, category: "food", tags: ["cheap"], desc: "Best noodles ever.", emoji: "🍜" },
+            { name: "Ozone Bar", lat: 22.3034, lng: 114.1602, category: "drink", tags: ["view", "date"], desc: "So high up!", emoji: "🥂" }
+        ];
+
+        const map = L.map('map').setView([22.29, 114.16], 13);
+
+        // Using CartoDB Light (it provides a clean canvas for our colorful markers)
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; OpenStreetMap',
+            subdomains: 'abcd',
+            maxZoom: 19
+        }).addTo(map);
+
+        let markers = [];
+
+        function renderMarkers() {
+            // remove existing markers from map
+            markers.forEach(m => map.removeLayer(m));
+            markers = [];
+
+            // clear previous marker references on locations
+            locations.forEach(l => { delete l._marker; });
+
+            const checkedCategories = Array.from(document.querySelectorAll('.filter-btn[id^="cat-"]:checked')).map(cb => cb.value);
+            const checkedTags = Array.from(document.querySelectorAll('.filter-btn[id^="tag-"]:checked')).map(cb => cb.value);
+
+            locations.forEach(loc => {
+                const matchesCategory = checkedCategories.includes(loc.category);
+                const matchesTags = checkedTags.length === 0 || loc.tags.some(tag => checkedTags.includes(tag));
+
+                if (matchesCategory && matchesTags) {
+                    // COLOR LOGIC based on Category
+                    let markerColor = 'var(--crayon-pink)'; // default food
+                    if(loc.category === 'drink') markerColor = 'var(--crayon-blue)';
+                    if(loc.category === 'sight') markerColor = 'var(--crayon-green)';
+
+                    const customIcon = L.divIcon({
+                        className: 'custom-div-icon',
+                        // Injecting the color variable into the marker HTML
+                        html: `<div class='custom-marker' style='background: ${markerColor}'></div>`,
+                        iconSize: [24, 24],
+                        iconAnchor: [12, 12],
+                        popupAnchor: [0, -12]
+                    });
+
+                    const popupHTML = `
+                        <div class="popup-header" style="background:${markerColor}; color:white;">${loc.name}</div>
+                        <div class="popup-body">
+                            ${loc.desc}
+                            <div class="popup-tags">
+                                ${loc.tags.map(t => `<span class="popup-tag">#${t}</span>`).join('')}
+                            </div>
+                        </div>
+                    `;
+
+                    const marker = L.marker([loc.lat, loc.lng], {icon: customIcon}).bindPopup(popupHTML);
+                    marker.addTo(map);
+                    markers.push(marker);
+                    // attach marker reference to the location so sidebar can open its popup
+                    loc._marker = marker;
+                }
+            });
+        }
+
+        // return popup HTML for a location (shared between markers and sidebar)
+        function getPopupHTML(loc){
+            let markerColor = 'var(--crayon-pink)';
+            if(loc.category === 'drink') markerColor = 'var(--crayon-blue)';
+            if(loc.category === 'sight') markerColor = 'var(--crayon-green)';
+            return `\
+                <div class="popup-header" style="background:${markerColor}; color:white;">${loc.name}</div>\
+                <div class="popup-body">\
+                    ${loc.desc}\
+                    <div class="popup-tags">\
+                        ${loc.tags.map(t => `<span class="popup-tag">#${t}</span>`).join('')}\
+                    </div>\
+                </div>`;
+        }
+
+        // open a popup for a location: prefer its marker's popup if present, otherwise open a standalone popup at latlng
+        function showLocationPopup(loc){
+            if(loc._marker){
+                // ensure marker is visible on map (if filters hid it, it won't have _marker set)
+                loc._marker.openPopup();
+                // pan a little so popup is visible
+                map.panTo([loc.lat, loc.lng]);
+            } else {
+                const popup = L.popup({maxWidth:300, autoClose:true})
+                    .setLatLng([loc.lat, loc.lng])
+                    .setContent(getPopupHTML(loc))
+                    .openOn(map);
+            }
+        }
+
+        document.querySelectorAll('.filter-btn').forEach(input => {
+            input.addEventListener('change', renderMarkers);
+        });
+
+        renderMarkers();
+
+        function populatePlacesList() {
+            const list = document.getElementById('places-list');
+            if (!list) return;
+            list.innerHTML = '';
+            locations.forEach((loc) => {
+                const item = document.createElement('div');
+                item.className = 'place-item';
+                item.innerHTML = `<strong>${loc.name}</strong><br><span style="font-size:0.9rem; color:#888">${loc.emoji} ${loc.desc}</span>`;
+                item.addEventListener('click', () => {
+                    // fly to location and then open the popup (marker popup if present)
+                    map.flyTo([loc.lat, loc.lng], 15, {duration: 0.6});
+                    setTimeout(() => {
+                        try{ showLocationPopup(loc); }catch(e){ console.warn(e); }
+                    }, 650);
+                });
+                list.appendChild(item);
+            });
+        }
+        populatePlacesList();
+
+        // Mobile Toggle
+        (function createMobileToggle(){
+            const toggle = document.createElement('button');
+            toggle.className = 'places-toggle';
+            toggle.textContent = 'Locations 📍';
+            document.getElementById('map-section').appendChild(toggle);
+            
+            const sidebar = document.getElementById('sidebar');
+            toggle.addEventListener('click', () => {
+                sidebar.classList.toggle('open');
+            });
+            
+            // Close sidebar when clicking map on mobile
+            document.getElementById('map').addEventListener('click', () => {
+               sidebar.classList.remove('open');
+            });
+        })();
+
+        // --- Edit panel logic: add places and blogs, persist user additions ---
+        (function editPanel(){
+            const editToggle = document.getElementById('edit-toggle');
+            const editPanel = document.getElementById('edit-panel');
+            const editBackdrop = document.getElementById('edit-backdrop');
+            const editClose = document.getElementById('edit-close');
+            const placeForm = document.getElementById('place-form');
+            const blogForm = document.getElementById('blog-form');
+
+            const chooser = document.getElementById('edit-chooser');
+            const formsContainer = document.getElementById('edit-forms');
+            const choosePlaceBtn = document.getElementById('choose-place');
+            const chooseBlogBtn = document.getElementById('choose-blog');
+            const backChooserBtn = document.getElementById('back-chooser');
+
+            function showChooser(){
+                if(chooser) chooser.style.display = 'block';
+                if(formsContainer) formsContainer.style.display = 'none';
+                // hide forms inside
+                if(placeForm) placeForm.style.display = 'none';
+                if(blogForm) blogForm.style.display = 'none';
+            }
+
+            function showForm(type){
+                if(chooser) chooser.style.display = 'none';
+                if(formsContainer) formsContainer.style.display = 'block';
+                if(type === 'place'){
+                    if(placeForm) placeForm.style.display = '';
+                    if(blogForm) blogForm.style.display = 'none';
+                    // focus first input
+                    const first = placeForm.querySelector('input[name="name"]'); if(first) first.focus();
+                } else {
+                    if(blogForm) blogForm.style.display = '';
+                    if(placeForm) placeForm.style.display = 'none';
+                    const first = blogForm.querySelector('input[name="title"]'); if(first) first.focus();
+                }
+            }
+
+            function openEdit(){
+                editPanel.classList.add('open');
+                editBackdrop.classList.add('visible');
+                editPanel.setAttribute('aria-hidden','false');
+                showChooser();
+            }
+            function closeEdit(){
+                editPanel.classList.remove('open');
+                editBackdrop.classList.remove('visible');
+                editPanel.setAttribute('aria-hidden','true');
+            }
+
+            if(editToggle) editToggle.addEventListener('click', openEdit);
+            if(editClose) editClose.addEventListener('click', closeEdit);
+            if(editBackdrop) editBackdrop.addEventListener('click', closeEdit);
+
+            // chooser handlers
+            if(choosePlaceBtn) choosePlaceBtn.addEventListener('click', () => showForm('place'));
+            if(chooseBlogBtn) chooseBlogBtn.addEventListener('click', () => showForm('blog'));
+            if(backChooserBtn) backChooserBtn.addEventListener('click', () => showChooser());
+
+            // persist only user-added locations and blogs
+            function saveUserLocations(){
+                const users = locations.filter(l => l.userAdded);
+                localStorage.setItem('hk_locations', JSON.stringify(users));
+            }
+
+            function saveUserBlogs(){
+                const blogs = Array.from(document.querySelectorAll('.blog-card[data-user]')).map(el => ({
+                    title: el.querySelector('.blog-title').textContent,
+                    excerpt: el.querySelector('.blog-excerpt').textContent,
+                    emoji: el.querySelector('.blog-img')?.textContent || ''
+                }));
+                localStorage.setItem('hk_blogs', JSON.stringify(blogs));
+            }
+
+            // load saved user locations and blogs
+            (function loadSaved(){
+                try{
+                    const saved = JSON.parse(localStorage.getItem('hk_locations') || '[]');
+                    if(Array.isArray(saved) && saved.length){
+                        saved.forEach(s => { s.userAdded = true; locations.push(s); });
+                    }
+                }catch(e){ console.warn('Failed to load saved locations', e); }
+
+                try{
+                    const savedBlogs = JSON.parse(localStorage.getItem('hk_blogs') || '[]');
+                    if(Array.isArray(savedBlogs) && savedBlogs.length){
+                        const grid = document.querySelector('.blog-grid');
+                        savedBlogs.forEach(b => {
+                            const card = document.createElement('article');
+                            card.className = 'blog-card';
+                            card.setAttribute('data-user','1');
+                            card.innerHTML = `
+                                <div class="blog-img" style="background:var(--crayon-pink);">${b.emoji || '📝'}</div>
+                                <div class="blog-content">
+                                    <h3 class="blog-title">${b.title}</h3>
+                                    <p class="blog-excerpt">${b.excerpt}</p>
+                                </div>`;
+                            grid.appendChild(card);
+                        });
+                    }
+                }catch(e){ console.warn('Failed to load saved blogs', e); }
+
+                // re-render markers & list after loading saved items
+                renderMarkers();
+                populatePlacesList();
+            })();
+
+            // Pick location on map for the form
+            const pickBtn = document.getElementById('pick-loc');
+            if(pickBtn){
+                pickBtn.addEventListener('click', () => {
+                    pickBtn.textContent = 'Click map to pick...';
+                    map.once('click', (e) => {
+                        const latIn = placeForm.querySelector('input[name="lat"]');
+                        const lngIn = placeForm.querySelector('input[name="lng"]');
+                        latIn.value = e.latlng.lat.toFixed(6);
+                        lngIn.value = e.latlng.lng.toFixed(6);
+                        pickBtn.textContent = 'Pick on map';
+                    });
+                });
+            }
+
+            // Handle add place
+            if(placeForm){
+                placeForm.addEventListener('submit', (ev) => {
+                    ev.preventDefault();
+                    const f = new FormData(placeForm);
+                    const name = f.get('name').trim();
+                    const lat = parseFloat(f.get('lat'));
+                    const lng = parseFloat(f.get('lng'));
+                    const category = f.get('category').trim();
+                    const tags = (f.get('tags')||'').split(',').map(s=>s.trim()).filter(Boolean);
+                    const desc = f.get('desc')||'';
+                    if(!name || !isFinite(lat) || !isFinite(lng) || !category){ alert('Please fill name, lat, lng and category.'); return; }
+                    const newLoc = { name, lat, lng, category, tags, desc, userAdded: true };
+                    locations.push(newLoc);
+                    saveUserLocations();
+                    renderMarkers();
+                    populatePlacesList();
+                    placeForm.reset();
+                    closeEdit();
+                });
+            }
+
+            // Handle add blog
+            if(blogForm){
+                blogForm.addEventListener('submit', (ev) => {
+                    ev.preventDefault();
+                    const f = new FormData(blogForm);
+                    const title = f.get('title').trim();
+                    const emoji = (f.get('emoji')||'').trim() || '📝';
+                    const excerpt = f.get('excerpt').trim();
+                    if(!title || !excerpt){ alert('Please add title and excerpt.'); return; }
+                    const grid = document.querySelector('.blog-grid');
+                    const card = document.createElement('article');
+                    card.className = 'blog-card';
+                    card.setAttribute('data-user','1');
+                    card.innerHTML = `
+                        <div class="blog-img" style="background:var(--crayon-pink);">${emoji}</div>
+                        <div class="blog-content">
+                            <h3 class="blog-title">${title}</h3>
+                            <p class="blog-excerpt">${excerpt}</p>
+                        </div>`;
+                    grid.insertBefore(card, grid.firstChild);
+                    saveUserBlogs();
+                    blogForm.reset();
+                    closeEdit();
+                });
+            }
+        })();
+
+    </script>
+</body>
+</html>
